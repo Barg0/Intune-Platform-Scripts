@@ -6,7 +6,7 @@ PowerShell script that applies Windows **10** and **11** 🪟 personalization de
 
 - 📄 Reads the **`CONFIGURATION`** block at the top of `Set-PersonalizationDefaults.ps1`.
 - 🔍 Detects **Windows 10 vs 11** and only applies settings valid for that OS.
-- ⚡ Applies registry values with **`reg.exe`**, verifies each value, applies optional wallpaper 🖼️, then **restarts Explorer** 🔄 so UI changes show up.
+- ⚡ Applies registry values with **`reg.exe`** and reads each one back, **restarts Explorer** 🔄 if any registry value changed, then applies the wallpaper 🖼️. For the **branding wallpaper** it waits until `%ProgramData%\Branding\Wallpaper.jpg` has been provisioned.
 - 📝 Writes a **per-user log** under ProgramData (see [Logging](#logging)).
 
 ## 🚀 Quick start
@@ -14,7 +14,7 @@ PowerShell script that applies Windows **10** and **11** 🪟 personalization de
 1. ✏️ Open **`Set-PersonalizationDefaults.ps1`** in an editor.
 2. 🎛️ In the **`CONFIGURATION`** section (lines marked by the banner comments), set each **`$config…`** variable to the value you want, or **`$null`** to **skip** that setting (leave Windows default unchanged).
 3. ☁️ Save the file and assign it as an **Intune** → **Scripts** (or **Remediations**) item, **running as the logged-on user** (see [Intune deployment](#intune-deployment)).
-4. ✅ After a run, check the log file and exit code: **`0`** means every applied setting verified; **`1`** means at least one verification failed.
+4. ✅ After a run, check the log file and exit code: **`0`** means every setting is in place; **`1`** means at least one step failed or the configuration is invalid.
 
 You can also run the script manually on a test machine 🧪 (same user context) to validate behavior before packaging for Intune.
 
@@ -68,7 +68,16 @@ Every option lives in the **`CONFIGURATION`** block. Allowed values are shown in
 
 | Variable | Values | Description |
 | --- | --- | --- |
-| `$configWallpaper` | `"default"` \| full path to an image \| `$null` | Desktop wallpaper. `"default"` uses the built-in Windows image (`img0.jpg` on Windows 10, `img19.jpg` on Windows 11). The file must exist or the script reports an error. |
+| `$configWallpaper` | `"default"` \| `"branding"` \| full path to an image \| `$null` | Desktop wallpaper. `"default"` uses the built-in Windows image (`img0.jpg` on Windows 10, `img19.jpg` on Windows 11). `"branding"` uses `%ProgramData%\Branding\Wallpaper.jpg`. |
+| `$configWallpaperSha256` | SHA256 string \| `$null` | Optional, `"branding"` only. Wait for exactly this image instead of any file at that path. |
+
+**Branding wallpaper** 🏢 — this script does not ship the image. The **`Set-BrandingWallpaper`** remediation (repo `Intune-Remediation-Scripts`) creates `%ProgramData%\Branding` in system context (Administrators and SYSTEM full control, Users read) and writes `Wallpaper.jpg` there. With `$configWallpaper = "branding"` this script:
+
+- ⏳ waits up to **15 minutes** for the file, checking every 10 seconds;
+- ⛔ exits **`1`** if it does not appear, so Intune runs the script again later;
+- 🖼️ applies the wallpaper on every run, because Windows shows a cached copy when a new image arrives at the same path.
+
+⚠️ **About `$configWallpaperSha256`:** Intune reruns a platform script for every user as soon as its content changes, and that rerun resets all settings above, not only the wallpaper. Leave it `$null` and a new image from the remediation reaches new users only. Set it to the new hash when existing users should get the new wallpaper too. The remediation log prints the hash.
 
 ### 🪟 Windows 10 only
 
@@ -101,42 +110,44 @@ The script only touches **`HKEY_CURRENT_USER`** 🔑. It does **not** require el
 Log file path (per user running the script):
 
 ```text
-%ProgramData%\IntuneLogs\Scripts\<Username>\Set-PersonalizationDefaults.log
+%ProgramData%\IntuneLogs\Scripts\<Username>\Set-PersonalizationDefaults\<yyyyMMdd>.log
 ```
 
 Example:
 
 ```text
-C:\ProgramData\IntuneLogs\Scripts\JaneDoe\Set-PersonalizationDefaults.log
+C:\ProgramData\IntuneLogs\Scripts\JaneDoe\Set-PersonalizationDefaults\20261227.log
 ```
+
+One folder per user and script, one file per day; the newest **7** are kept (`$logFileRetention`).
 
 ### 🏷️ Log tags
 
 | Tag | Meaning |
 | --- | --- |
-| `Start` / `End` | 🟢 Script lifecycle |
-| `Get` | 🔍 OS / environment information |
-| `Run` | ⚡ A change is being applied |
-| `Success` | ✅ Applied or already correct, or verification OK |
-| `Error` | ❌ Failure or verification mismatch |
-| `Info` | ℹ️ General messages (including accent luminance clamp notices) |
-| `Debug` | 🐛 Extra detail (registry paths, `reg.exe` output on failure) |
+| `start` / `end` | 🟢 Script lifecycle |
+| `get` | 🔍 OS / environment information |
+| `run` | ⚡ A change is being applied |
+| `o.k.` | ✅ Applied and confirmed, or already correct |
+| `error` | ❌ Failure, invalid configuration, or value not confirmed after writing |
+| `info` | ℹ️ General messages (including accent luminance clamp notices) |
+| `debug` | 🐛 Extra detail (registry path and data of each write) |
 
 Enable **`$logDebug = $true`** in the logging section of the script for troubleshooting; turn it off afterward.
 
 ## 🔄 How it works
 
-1. 🔍 **OS detection** — Classifies Windows 10 vs 11 from the build string.
-2. 📋 **Build settings** — Builds a list of registry operations from your config, filtered by OS.
-3. ⚡ **Apply** — Runs `reg add` for each change; skips values that already match (including correct handling for `REG_DWORD` and `REG_BINARY` where applicable).
-4. ✅ **Verify** — Reads back each value and compares to the expected state.
-5. 🖼️ **Wallpaper** — If configured, sets wallpaper via `SystemParametersInfo` when the file exists.
-6. 🔄 **Explorer restart** — Stops and starts `explorer.exe` so shell colors and taskbar update.
-7. 🏁 **Exit code** — **`0`** if all checks passed, **`1`** if any verification failed (or unsupported OS).
+1. 🔍 **OS detection** — Classifies Windows 10 vs 11 from the build number.
+2. 📋 **Build settings** — Builds a list of registry operations from your config, filtered by OS. An invalid config value stops the script here, before anything is changed.
+3. ⚡ **Apply and verify** — Skips values that already match, otherwise runs `reg add` and reads the value back.
+4. 🔄 **Explorer restart** — Only when a registry value changed, stops and starts `explorer.exe` so shell colors and taskbar update.
+5. ⏳ **Wait** — With `"branding"`, waits for `%ProgramData%\Branding\Wallpaper.jpg` (and the SHA256, if set).
+6. 🖼️ **Wallpaper** — If configured, sets wallpaper via `SystemParametersInfo`.
+7. 🏁 **Exit code** — **`0`** if nothing failed, **`1`** otherwise.
 
 ## 🔢 Exit codes
 
 | Code | Meaning |
 | --- | --- |
-| `0` | ✅ All processed settings verified successfully |
-| `1` | ⛔ Unsupported OS, or at least one setting failed verification |
+| `0` | ✅ All settings in place |
+| `1` | ⛔ Unsupported OS, invalid configuration, or at least one setting, wallpaper or Explorer restart step failed, or the branding wallpaper was not provisioned in time |
