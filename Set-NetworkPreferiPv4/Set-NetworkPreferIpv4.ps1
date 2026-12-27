@@ -1,37 +1,40 @@
-$ErrorActionPreference = 'Stop'
+﻿#Requires -Version 5.1
+
 # ---------------------------[ Script Start Timestamp ]---------------------------
-$scriptStartTime       = Get-Date
+$scriptStartTime = Get-Date
 
 # ---------------------------[ Script Name ]---------------------------
-$scriptName      = "Set-NetworkPreferIpv4"
-$logFileName     = "$scriptName.log"
+$scriptName = "Set-NetworkPreferIpv4"
 
 # ---------------------------[ Configuration ]---------------------------
-$disabledComponentsPreferIpv4 = 32
-$tcpip6ParametersPath        = 'SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\'
-
-$registryKeys = @(
-    @{
-        Hive      = 'HKEY_LOCAL_MACHINE'
-        KeyPath   = $tcpip6ParametersPath
-        ValueName = 'DisabledComponents'
-        ValueData = $disabledComponentsPreferIpv4
-        ValueType = 'DWord'
-    }
-)
+# DisabledComponents = 32 (0x20): prefer IPv4 over IPv6 in prefix policies. IPv6 stays enabled.
+$registryKey       = "HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters"
+$registryValueName = "DisabledComponents"
+$registryValueData = 32
 
 # ---------------------------[ Logging Setup ]---------------------------
+# Logging configuration
 $log           = $true
-$logDebug      = $false
-$logGet        = $true
-$logRun        = $true
+$logDebug      = $false   # Set to $true for verbose DEBUG logging
+$logGet        = $true    # enable/disable all [Get] logs
+$logRun        = $true    # enable/disable all [Run] logs
 $enableLogFile = $true
 
-$logFileDirectory = "$env:ProgramData\IntuneLogs\Scripts"
-$logFile          = "$logFileDirectory\$logFileName"
+# One folder per user and script, one file per day (20261227.log); the newest $logFileRetention are kept.
+# The script runs as SYSTEM, so the user folder is the computer account (PC01$).
+$logFileRetention   = 7
+$logFileName        = "$(Get-Date -Format 'yyyyMMdd').log"
+$logFileNamePattern = '^\d{8}\.log$'
+$logFileDirectory   = "$env:ProgramData\IntuneLogs\Scripts\$env:USERNAME\$scriptName"
+$logFile            = "$logFileDirectory\$logFileName"
 
 if ($enableLogFile -and -not (Test-Path -Path $logFileDirectory)) {
-    New-Item -ItemType Directory -Path $logFileDirectory -Force | Out-Null
+    try {
+        $null = New-Item -ItemType Directory -Path $logFileDirectory -Force -ErrorAction Stop
+    }
+    catch {
+        Write-Warning "Failed to create log directory '$logFileDirectory': $($_.Exception.Message)"
+    }
 }
 
 # ---------------------------[ Logging Function ]---------------------------
@@ -49,151 +52,151 @@ function Write-Log {
     if (($Tag -eq "Run")   -and (-not $logRun))   { return }
 
     $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    $tagList   = @("Start","Get","Run","Info","Success","Error","Debug","End")
-    $rawTag    = $Tag.Trim()
 
-    if ($tagList -contains $rawTag) {
-        $rawTag = $rawTag.PadRight(7)
-    }
-    else {
-        $rawTag = "Error  "
-    }
-
-    $color = switch ($rawTag.Trim()) {
-        "Start"   { "Cyan" }
-        "Get"     { "Blue" }
-        "Run"     { "Magenta" }
-        "Info"    { "Yellow" }
-        "Success" { "Green" }
-        "Error"   { "Red" }
-        "Debug"   { "DarkYellow" }
-        "End"     { "Cyan" }
-        default   { "White" }
+    # Five characters wide so the message column lines up. "Success" and "Warning" still
+    # map, so older call sites keep working; an unknown tag renders as error so a typo is loud.
+    $tagMap = @{
+        "start"   = "start"
+        "get"     = "get"
+        "run"     = "run"
+        "info"    = "info"
+        "warn"    = "warn"
+        "warning" = "warn"
+        "ok"      = "o.k."
+        "success" = "o.k."
+        "error"   = "error"
+        "debug"   = "debug"
+        "end"     = "end"
     }
 
-    $logMessage = "$timestamp [  $rawTag ] $Message"
+    $key = $Tag.Trim().ToLowerInvariant()
+    $shown = $tagMap[$key]
+    if ([string]::IsNullOrWhiteSpace($shown)) { $shown = "error" }
+    $rawTag = $shown.PadRight(5)
+
+    $color = switch ($shown) {
+        "start" { "Cyan" }
+        "get"   { "Blue" }
+        "run"   { "Magenta" }
+        "info"  { "Yellow" }
+        "warn"  { "DarkYellow" }
+        "o.k."  { "Green" }
+        "error" { "Red" }
+        "debug" { "DarkGray" }
+        "end"   { "Cyan" }
+        default { "White" }
+    }
+
+    $logMessage = "$timestamp [ $rawTag ] $Message"
 
     if ($enableLogFile) {
-        try {
-            Add-Content -Path $logFile -Value $logMessage -Encoding UTF8
-        }
-        catch {
-            # Logging must never block script execution
+        # A locked log file is transient (someone tailing it): retry briefly, then drop the
+        # line - logging must never block the run.
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+                Add-Content -Path $logFile -Value $logMessage -Encoding UTF8 -ErrorAction Stop
+                break
+            }
+            catch {
+                if ($attempt -eq 3) { break }
+                Start-Sleep -Milliseconds 120
+            }
         }
     }
 
     Write-Host "$timestamp " -NoNewline
-    Write-Host "[  " -NoNewline -ForegroundColor White
+    Write-Host "[ " -NoNewline -ForegroundColor White
     Write-Host "$rawTag" -NoNewline -ForegroundColor $color
     Write-Host " ] " -NoNewline -ForegroundColor White
     Write-Host "$Message"
 }
 
+# ---------------------------[ Log Retention ]---------------------------
+function Remove-ExpiredLogFile {
+    # File names start with yyyyMMdd, so sorting by name is sorting by date.
+    $expiredLogFiles = Get-ChildItem -Path $logFileDirectory -Filter "*.log" -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match $logFileNamePattern } |
+        Sort-Object Name -Descending |
+        Select-Object -Skip $logFileRetention
+
+    foreach ($expiredLogFile in $expiredLogFiles) {
+        try {
+            Remove-Item -LiteralPath $expiredLogFile.FullName -Force -ErrorAction Stop
+            Write-Log "Log removed: $($expiredLogFile.Name) (keeping $logFileRetention)" -Tag "Debug"
+        }
+        catch {
+            Write-Log "Log not removed: $($expiredLogFile.Name) - $($_.Exception.Message)" -Tag "Warn"
+        }
+    }
+}
+
 # ---------------------------[ Exit Function ]---------------------------
 function Complete-Script {
-    param([int]$exitCode)
+    # The Intune portal shows only the last output line of a run: $PortalSummaryLine is
+    # written last and to the console only.
+    param(
+        [int]$ExitCode,
+        [string]$PortalSummaryLine
+    )
 
     $scriptEndTime = Get-Date
     $duration      = $scriptEndTime - $scriptStartTime
 
-    Write-Log "Script execution time: $($duration.ToString('hh\:mm\:ss\.ff'))" -Tag "Info"
-    Write-Log "Exit Code: $exitCode" -Tag "Info"
-    Write-Log "======== Script Completed ========" -Tag "End"
+    Write-Log "Runtime $($duration.ToString('hh\:mm\:ss\.ff'))" -Tag "Info"
+    Write-Log "Exit $ExitCode" -Tag "Info"
+    Write-Log "==================== End ====================" -Tag "End"
 
-    exit $exitCode
+    if ($PortalSummaryLine) { Write-Host $PortalSummaryLine }
+
+    exit $ExitCode
 }
 
-# ---------------------------[ Helper Functions ]---------------------------
-function Test-RegistryKeyValue {
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true)]
-        [string]$hive,
-        [Parameter(Mandatory = $true)]
-        [string]$keyPath,
-        [Parameter(Mandatory = $true)]
-        [string]$valueName,
-        [Parameter(Mandatory = $true)]
-        [object]$expectedValue
-    )
-
-    $fullRegistryPath = "Registry::$(Join-Path $hive $keyPath)"
-
-    try {
-        $actualValue = Get-ItemProperty -Path $fullRegistryPath -Name $valueName -ErrorAction Stop |
-            Select-Object -ExpandProperty $valueName
-
-        return ("$actualValue" -eq "$expectedValue")
-    }
-    catch {
-        return $false
-    }
+# ---------------------------[ Registry ]---------------------------
+# The .NET registry class, not the PowerShell provider: it takes the value name literally,
+# also one with * in it, and creates a missing key on write.
+function Get-RegistryDword {
+    return [Microsoft.Win32.Registry]::GetValue($registryKey, $registryValueName, $null)
 }
 
-function Set-RegistryValue {
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true)]
-        [string]$hive,
-        [Parameter(Mandatory = $true)]
-        [string]$keyPath,
-        [Parameter(Mandatory = $true)]
-        [string]$valueName,
-        [Parameter(Mandatory = $true)]
-        [object]$valueData,
-        [Parameter(Mandatory = $true)]
-        [string]$valueType
-    )
+function Set-RegistryDword {
+    [Microsoft.Win32.Registry]::SetValue($registryKey, $registryValueName, $registryValueData, [Microsoft.Win32.RegistryValueKind]::DWord)
+}
 
-    $fullRegistryPath = "Registry::$(Join-Path $hive $keyPath)"
-
-    if (-not (Test-Path -Path $fullRegistryPath)) {
-        New-Item -Path $fullRegistryPath -Force | Out-Null
-    }
-
-    Set-ItemProperty -Path $fullRegistryPath -Name $valueName -Value $valueData -Type $valueType -Force
+function Test-RegistryDwordSet {
+    $currentData = Get-RegistryDword
+    return ($currentData -is [int]) -and ($currentData -eq $registryValueData)
 }
 
 # ---------------------------[ Script Start ]---------------------------
-Write-Log "======== Script Started ========" -Tag "Start"
-Write-Log "ComputerName: $env:COMPUTERNAME | User: $env:USERNAME | Script: $scriptName" -Tag "Info"
+Write-Log "==================== Start ====================" -Tag "Start"
+Write-Log "$env:COMPUTERNAME | $env:USERNAME | $scriptName" -Tag "Info"
+Remove-ExpiredLogFile
 
-foreach ($registryKey in $registryKeys) {
-    $regPath   = Join-Path $registryKey.Hive $registryKey.KeyPath
-    $setParams = @{
-        hive      = $registryKey.Hive
-        keyPath   = $registryKey.KeyPath
-        valueName = $registryKey.ValueName
-        valueData = $registryKey.ValueData
-        valueType = $registryKey.ValueType
-    }
+# ---------------------------[ Set Registry Value ]---------------------------
+$settingText = "$registryKey\$registryValueName = $registryValueData"
 
-    try {
-        Set-RegistryValue @setParams
-        Write-Log "Set $($registryKey.ValueName) = $($registryKey.ValueData) in $regPath to prefer IPv4 over IPv6" -Tag "Run"
-    }
-    catch {
-        Write-Log "Failed to set $($registryKey.ValueName) in ${regPath}: $($_.Exception.Message)" -Tag "Error"
-        Complete-Script -exitCode 1
+try {
+    if (Test-RegistryDwordSet) {
+        Write-Log "$settingText - already set" -Tag "Ok"
+        Complete-Script -ExitCode 0
     }
 
-    $testParams = @{
-        hive          = $registryKey.Hive
-        keyPath       = $registryKey.KeyPath
-        valueName     = $registryKey.ValueName
-        expectedValue = $registryKey.ValueData
-    }
-    $isValid = Test-RegistryKeyValue @testParams
+    $currentData = Get-RegistryDword
+    if ($null -eq $currentData) { $currentData = "(not set)" }
+    Write-Log "$registryKey\$registryValueName is $currentData" -Tag "Get"
 
-    if ($isValid) {
-        Write-Log "Verified $($registryKey.ValueName) = $($registryKey.ValueData) in $regPath" -Tag "Get"
+    Write-Log "$settingText - writing" -Tag "Run"
+    Set-RegistryDword
+
+    if (-not (Test-RegistryDwordSet)) {
+        throw "registry holds '$(Get-RegistryDword)' after writing"
     }
-    else {
-        Write-Log "Validation failed: $($registryKey.ValueName) in $regPath does not match expected value $($registryKey.ValueData)" -Tag "Error"
-        Complete-Script -exitCode 1
-    }
+    Write-Log "$settingText - set" -Tag "Ok"
+    Write-Log "IPv4 is preferred after the next restart" -Tag "Info"
+}
+catch {
+    Write-Log "$settingText - failed, $($_.Exception.Message)" -Tag "Error"
+    Complete-Script -ExitCode 1
 }
 
-Write-Log "All registry values set and validated successfully; system will prefer IPv4 over IPv6" -Tag "Success"
-
-Complete-Script -exitCode 0
+Complete-Script -ExitCode 0

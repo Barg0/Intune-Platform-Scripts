@@ -61,8 +61,10 @@ This script sets the following registry value:
 The script writes structured logs to:
 
 ```
-%ProgramData%\IntuneLogs\Scripts\Set-NetworkPreferIpv4.log
+%ProgramData%\IntuneLogs\Scripts\<UserName>\Set-NetworkPreferIpv4\<yyyyMMdd>.log
 ```
+
+One file per day, the newest 7 are kept. As SYSTEM, `<UserName>` is the computer account (`PC01$`).
 
 You can adjust logging in the script:
 
@@ -78,7 +80,7 @@ You can adjust logging in the script:
 
 ## 🔄 Applying Changes
 
-Registry changes take effect immediately. A **reboot is required**.
+The registry value is written immediately; Windows applies it after a **restart**.
 
 ---
 
@@ -86,8 +88,8 @@ Registry changes take effect immediately. A **reboot is required**.
 
 | Code | Meaning |
 |------|---------|
-| `0` | Success – all registry values set and validated |
-| `1` | Failure – set or validation failed (check logs) |
+| `0` | Success – value set and read back, or already set |
+| `1` | Failure – write failed or the value could not be confirmed (check logs) |
 
 ---
 

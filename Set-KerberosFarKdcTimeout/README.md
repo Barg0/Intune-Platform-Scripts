@@ -1,4 +1,4 @@
-# Kerberos Ticket - Retrieval Time
+# Set-KerberosFarKdcTimeout
 
 This **Platform Script** for **Microsoft Intune** configures the `FarKdcTimeout` registry value under Kerberos settings to `0`. This optimization ensures faster Kerberos ticket retrieval in VPN scenarios involving **Windows Hello for Business** with **Microsoft Entra Kerberos for on-prem authentication** on **Entra-joined (cloud-native) devices**.
 
@@ -30,29 +30,33 @@ By setting `FarKdcTimeout = 0`, the system avoids waiting for retries.
 ### Example Log Output:
 
 ```
-2025-05-31 15:20:54 [  Start   ] ======== Platform Script Started ========
-2025-05-31 15:20:54 [  Info    ] ComputerName: WS-81F690CC7DE6 | User: WS-81F690CC7DE6$ | Script: Kerberos Ticket - Retrieval time
-2025-05-31 15:20:54 [  Info    ] Set FarKdcTimeout to 0 in HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters
-2025-05-31 15:20:54 [  Success ] Verified: HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters\FarKdcTimeout = 0
-2025-05-31 15:20:54 [  Success ] All registry values were set and validated successfully.
-2025-05-31 15:20:54 [  Info    ] Script execution time: 00:00:00.02
-2025-05-31 15:20:54 [  Info    ] Exit Code: 0
-2025-05-31 15:20:54 [  End     ] ======== Platform Script Completed ========
+2026-12-27 15:20:54 [ start ] ==================== Start ====================
+2026-12-27 15:20:54 [ info  ] WS-81F690CC7DE6 | WS-81F690CC7DE6$ | Set-KerberosFarKdcTimeout
+2026-12-27 15:20:54 [ get   ] HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters\FarKdcTimeout is (not set)
+2026-12-27 15:20:54 [ run   ] HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters\FarKdcTimeout = 0 - writing
+2026-12-27 15:20:54 [ o.k.  ] HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Lsa\Kerberos\Parameters\FarKdcTimeout = 0 - set
+2026-12-27 15:20:54 [ info  ] Runtime 00:00:00.02
+2026-12-27 15:20:54 [ info  ] Exit 0
+2026-12-27 15:20:54 [ end   ] ==================== End ====================
 ```
+
+Exit code `0`: value set and read back, or already set. Exit code `1`: write failed or the value could not be confirmed.
+
 > [!TIP]
-> The **📄 Log file** for this script is saved at:
-> `C:\ProgramData\IntuneLogs\Scripts\`
+> The **📄 Log file** for this script is saved per day, the newest 7 are kept:
 >
 > ```
 > C:  
 > ├─📁 ProgramData
 > │  └─📁 IntuneLogs
 > │     └─📁 Scripts
-> │        └─📄 Kerberos Ticket - Retrieval times.log
+> │        └─📁 PC01$            (computer account: the script runs as SYSTEM)
+> │           └─📁 Set-KerberosFarKdcTimeout
+> │              └─📄 20261227.log
 > ```
 > To enable log collection from this custom directory using the **Collect diagnostics** feature in Intune, deploy the following platform script:
 >
-> [Diagnostics - Custom Log File Directory](https://github.com/Barg0/Intune-Platform-Scripts/tree/main/Diagnostics%20-%20Custom%20Log%20File%20Directory)
+> [Add-DiagnosticsLogDirectory](https://github.com/Barg0/Intune-Platform-Scripts/tree/main/Add-DiagnosticsLogDirectory)
 
 ---
 
