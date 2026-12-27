@@ -548,26 +548,36 @@ function Get-AccentColorSettings {
 function Get-ContextMenuSettings {
     if ($null -eq $configClassicContextMenu) { return }
 
-    # An empty default value on InprocServer32 of this CLSID turns the Windows 11 menu off.
-    $classicMenuKey = "Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"
+    # An empty default value on InprocServer32 of these CLSIDs turns the Windows 11 menu off.
+    # The first is the menu up to 25H2. The redesigned menu of 26H2 (also rolled out to
+    # 24H2 and 25H2 in November 2026) needs the second one as well.
+    $modernMenuClassIds = @(
+        "{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}"
+        "{51668040-5e31-4023-bbe3-149163bd80f1}"
+    )
 
-    if ($configClassicContextMenu) {
-        return @{
-            Action      = "Set"
-            Description = "Classic context menu = True"
-            KeyPath     = "$classicMenuKey\InprocServer32"
-            ValueName   = ""
-            ValueType   = "REG_SZ"
-            ValueData   = ""
-            SupportedOS = @("Windows11")
+    foreach ($modernMenuClassId in $modernMenuClassIds) {
+        $classKey = "Software\Classes\CLSID\$modernMenuClassId"
+
+        if ($configClassicContextMenu) {
+            @{
+                Action      = "Set"
+                Description = "Classic context menu = True $modernMenuClassId"
+                KeyPath     = "$classKey\InprocServer32"
+                ValueName   = ""
+                ValueType   = "REG_SZ"
+                ValueData   = ""
+                SupportedOS = @("Windows11")
+            }
         }
-    }
-
-    return @{
-        Action      = "Remove"
-        Description = "Classic context menu = False"
-        KeyPath     = $classicMenuKey
-        SupportedOS = @("Windows11")
+        else {
+            @{
+                Action      = "Remove"
+                Description = "Classic context menu = False $modernMenuClassId"
+                KeyPath     = $classKey
+                SupportedOS = @("Windows11")
+            }
+        }
     }
 }
 

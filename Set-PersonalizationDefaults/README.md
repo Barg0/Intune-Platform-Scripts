@@ -94,7 +94,7 @@ Every option lives in the **`CONFIGURATION`** block. Allowed values are shown in
 | --- | --- | --- |
 | `$configSearchbarModeWin11` | `"hidden"` \| `"icon"` \| `"box"` \| `"icon-label"` \| `$null` | Taskbar search appearance |
 | `$configStartAlignment` | `"left"` \| `"center"` \| `$null` | Start button alignment on the taskbar |
-| `$configClassicContextMenu` | `$true` \| `$false` \| `$null` | Classic context menu (registry-based; Windows 11 only) |
+| `$configClassicContextMenu` | `$true` \| `$false` \| `$null` | Classic context menu (registry-based; Windows 11 only). Sets both CLSID keys: `{86ca1aa0-...}` for the menu up to 25H2 and `{51668040-...}` for the redesigned menu of 26H2. |
 
 ## ☁️ Intune deployment
 
