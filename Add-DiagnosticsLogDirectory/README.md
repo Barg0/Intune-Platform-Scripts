@@ -31,8 +31,8 @@ Collected logs will be included in the `.cab` file under the `FoldersFiles temp_
 │  └─📦 mdmlogs-2025-05-29-11-05-38.cab
 │     ├─📄 IntuneLogs-Applications-7-Zip-detection.log
 │     ├─📄 IntuneLogs-Applications-7-Zip-install.log
-│     ├─📄 IntuneLogs-Scripts-PC01$-Set-KerberosFarKdcTimeout-20261227.log
-│     └─📄 IntuneLogs-Scripts-PC01$-Remove-BuiltInApps-20261227.log
+│     ├─📄 IntuneLogs-Scripts-Set-KerberosFarKdcTimeout-20261227.log
+│     └─📄 IntuneLogs-Scripts-Remove-BuiltInApps-20261227.log
 ```
 
 ---
@@ -66,10 +66,10 @@ Navigate to:
 ## 📝 Logging
 
 ```
-%ProgramData%\IntuneLogs\Scripts\<UserName>\Add-DiagnosticsLogDirectory\<yyyyMMdd>.log
+%ProgramData%\IntuneLogs\Scripts\Add-DiagnosticsLogDirectory\<yyyyMMdd>.log
 ```
 
-One file per day, the newest 7 are kept. As SYSTEM, `<UserName>` is the computer account (`PC01$`).
+One file per day, the newest 7 are kept.
 
 ## ✅ Exit Codes
 

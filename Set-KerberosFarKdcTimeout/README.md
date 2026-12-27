@@ -50,9 +50,8 @@ Exit code `0`: value set and read back, or already set. Exit code `1`: write fai
 > ├─📁 ProgramData
 > │  └─📁 IntuneLogs
 > │     └─📁 Scripts
-> │        └─📁 PC01$            (computer account: the script runs as SYSTEM)
-> │           └─📁 Set-KerberosFarKdcTimeout
-> │              └─📄 20261227.log
+> │        └─📁 Set-KerberosFarKdcTimeout
+> │           └─📄 20261227.log
 > ```
 > To enable log collection from this custom directory using the **Collect diagnostics** feature in Intune, deploy the following platform script:
 >

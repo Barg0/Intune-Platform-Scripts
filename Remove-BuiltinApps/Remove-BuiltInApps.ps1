@@ -106,12 +106,12 @@ $logGet        = $true    # enable/disable all [Get] logs
 $logRun        = $true    # enable/disable all [Run] logs
 $enableLogFile = $true
 
-# One folder per user and script, one file per day (20261227.log); the newest $logFileRetention are kept.
-# The script runs as SYSTEM, so the user folder is the computer account (PC01$).
+# One folder per script, one file per day (20261227.log); the newest $logFileRetention are kept.
+# System context: no user folder, there is only one writer.
 $logFileRetention   = 7
 $logFileName        = "$(Get-Date -Format 'yyyyMMdd').log"
 $logFileNamePattern = '^\d{8}\.log$'
-$logFileDirectory   = "$env:ProgramData\IntuneLogs\Scripts\$env:USERNAME\$scriptName"
+$logFileDirectory   = "$env:ProgramData\IntuneLogs\Scripts\$scriptName"
 $logFile            = "$logFileDirectory\$logFileName"
 
 if ($enableLogFile -and -not (Test-Path -Path $logFileDirectory)) {

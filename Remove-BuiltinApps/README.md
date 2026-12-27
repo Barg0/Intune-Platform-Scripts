@@ -103,7 +103,7 @@ Notes:
 📂 Log files are written to:
 
 ```
-C:\ProgramData\IntuneLogs\Scripts\<UserName>\Remove-BuiltInApps\<yyyyMMdd>.log
+C:\ProgramData\IntuneLogs\Scripts\Remove-BuiltInApps\<yyyyMMdd>.log
 ```
 
 One file per day; the newest **7** are kept (`$logFileRetention`).
@@ -119,9 +119,8 @@ Set `$logDebug` to `$true` to enable verbose troubleshooting output, which inclu
 > ├─📁 ProgramData
 > │  └─📁 IntuneLogs
 > │     └─📁 Scripts
-> │        └─📁 PC01$            (computer account: the script runs as SYSTEM)
-> │           └─📁 Remove-BuiltInApps
-> │              └─📄 20261227.log
+> │        └─📁 Remove-BuiltInApps
+> │           └─📄 20261227.log
 > ```
 > To enable log collection from this custom directory using the **Collect diagnostics** feature in Intune, deploy the following platform script:
 >

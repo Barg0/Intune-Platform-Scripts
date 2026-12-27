@@ -61,10 +61,10 @@ This script sets the following registry value:
 The script writes structured logs to:
 
 ```
-%ProgramData%\IntuneLogs\Scripts\<UserName>\Set-NetworkPreferIpv4\<yyyyMMdd>.log
+%ProgramData%\IntuneLogs\Scripts\Set-NetworkPreferIpv4\<yyyyMMdd>.log
 ```
 
-One file per day, the newest 7 are kept. As SYSTEM, `<UserName>` is the computer account (`PC01$`).
+One file per day, the newest 7 are kept.
 
 You can adjust logging in the script:
 
