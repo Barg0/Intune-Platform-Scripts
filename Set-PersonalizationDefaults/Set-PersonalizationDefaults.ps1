@@ -59,7 +59,7 @@ $configShowAllTrayIcons             = $true       # $true | $false  | $null
 
 # --- Taskbar ---
 $configSearchbarModeWin11           = "icon"      # "hidden" | "icon" | "box" | "icon-label" | $null
-$configStartAlignment               = "left"      # "left" | "center" | $null
+$configStartAlignment               = "center"    # "left" | "center" | $null
 
 # --- Explorer ---
 $configClassicContextMenu           = $true       # $true | $false  | $null
