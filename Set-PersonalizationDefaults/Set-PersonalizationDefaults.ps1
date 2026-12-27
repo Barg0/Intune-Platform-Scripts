@@ -33,8 +33,8 @@ $configShowCheckboxes               = $false      # $true | $false  | $null
 $configShowTaskView                 = $false      # $true | $false  | $null
 
 # --- Wallpaper ---
-# "branding" is %ProgramData%\Branding\Wallpaper.jpg, provisioned by the Set-BrandingWallpaper
-# remediation. The script waits for that file to appear.
+# "branding" is %ProgramData%\Branding\Wallpaper.jpg, provisioned by the Branding-Wallpaper
+# Win32 app. The script waits for that file to appear.
 $configWallpaper                    = "default"   # "default" | "branding" | "C:\path\to\image.jpg" | $null
 # Optional: wait for exactly this image instead of any file. Leave $null unless every user
 # should get the wallpaper applied again - Intune reruns this script for all of them whenever

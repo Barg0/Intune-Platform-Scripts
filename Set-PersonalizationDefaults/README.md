@@ -71,13 +71,13 @@ Every option lives in the **`CONFIGURATION`** block. Allowed values are shown in
 | `$configWallpaper` | `"default"` \| `"branding"` \| full path to an image \| `$null` | Desktop wallpaper. `"default"` uses the built-in Windows image (`img0.jpg` on Windows 10, `img19.jpg` on Windows 11). `"branding"` uses `%ProgramData%\Branding\Wallpaper.jpg`. |
 | `$configWallpaperSha256` | SHA256 string \| `$null` | Optional, `"branding"` only. Wait for exactly this image instead of any file at that path. |
 
-**Branding wallpaper** 🏢 — this script does not ship the image. The **`Set-BrandingWallpaper`** remediation (repo `Intune-Remediation-Scripts`) creates `%ProgramData%\Branding` in system context (Administrators and SYSTEM full control, Users read) and writes `Wallpaper.jpg` there. With `$configWallpaper = "branding"` this script:
+**Branding wallpaper** 🏢 — this script does not ship the image. The **`Branding-Wallpaper`** Win32 app (toolkit `Branding-Files` in repo `Intune-Win32-Scripts`) creates `%ProgramData%\Branding` in system context (Administrators and SYSTEM full control, Users read) and copies `Wallpaper.jpg` there. With `$configWallpaper = "branding"` this script:
 
 - ⏳ waits up to **15 minutes** for the file, checking every 10 seconds;
 - ⛔ exits **`1`** if it does not appear, so Intune runs the script again later;
 - 🖼️ applies the wallpaper on every run, because Windows shows a cached copy when a new image arrives at the same path.
 
-⚠️ **About `$configWallpaperSha256`:** Intune reruns a platform script for every user as soon as its content changes, and that rerun resets all settings above, not only the wallpaper. Leave it `$null` and a new image from the remediation reaches new users only. Set it to the new hash when existing users should get the new wallpaper too. The remediation log prints the hash.
+⚠️ **About `$configWallpaperSha256`:** Intune reruns a platform script for every user as soon as its content changes, and that rerun resets all settings above, not only the wallpaper. Leave it `$null` and a new image from the Win32 app reaches new users only. Set it to the new hash when existing users should get the new wallpaper too. The app's install log prints the hash.
 
 ### 🪟 Windows 10 only
 
