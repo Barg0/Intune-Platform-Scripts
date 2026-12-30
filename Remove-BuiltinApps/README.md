@@ -32,9 +32,9 @@ Start
   |      |
   |      +--> Skip if app is in the protected list
   |      |
-  |      +--> Uninstall installed packages (per-user on Win10, all-users on Win11)
-  |      |
   |      +--> Remove provisioned package (prevents reinstall for new users)
+  |      |
+  |      +--> Uninstall installed packages (per-user on Win10, all-users on Win11)
   |      |
   |      +--> Remove reinstall triggers (new Outlook, Dev Home)
   |

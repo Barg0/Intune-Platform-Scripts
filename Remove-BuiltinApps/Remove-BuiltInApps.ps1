@@ -467,16 +467,18 @@ if ($isProvisionedRemovalWanted) {
 }
 
 foreach ($appName in $appsToRemove) {
+    # Provisioned first: on Windows 11, Remove-AppxPackage -AllUsers deprovisions the app too,
+    # and the provisioned package read at the start would no longer be there to remove.
+    if ($isProvisionedRemovalWanted) {
+        foreach ($stepResult in @(Remove-ProvisionedApp -AppName $appName -ProvisionedPackages $provisionedPackages)) { $stepResults.Add($stepResult) }
+    }
+
     try {
         foreach ($stepResult in @(Remove-InstalledApp -AppName $appName -OperatingSystem $operatingSystem)) { $stepResults.Add($stepResult) }
     }
     catch {
         Write-Log "$appName - installed packages not readable, $($_.Exception.Message)" -Tag "Error"
         $stepResults.Add($false)
-    }
-
-    if ($isProvisionedRemovalWanted) {
-        foreach ($stepResult in @(Remove-ProvisionedApp -AppName $appName -ProvisionedPackages $provisionedPackages)) { $stepResults.Add($stepResult) }
     }
 
     if ($reinstallTriggers.ContainsKey($appName)) {
